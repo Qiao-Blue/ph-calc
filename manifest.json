@@ -1,0 +1,9 @@
+{
+  "name": "pH 調整計算器",
+  "short_name": "pH計算",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0b1020",
+  "theme_color": "#121a33",
+  "description": "培養基 pH 調整參考計算：理論值 + 0.7/0.8/0.9 建議值（同時輸出 mL/µL）"
+}

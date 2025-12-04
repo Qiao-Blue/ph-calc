@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <meta name="theme-color" content="#121a33" />
+  <link rel="manifest" href="manifest.json" />
+  <title>pH 調整計算器（理論 + 建議區間）</title>
+  <style>
+    :root{--bg:#0b1020;--card:#121a33;--muted:#9bb0dd;--text:#eef2ff;--accent:#7c5cff;--warn:#ffd27a;--bad:#ff5c7a;--ok:#5cffb1;}
+    body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial;background:linear-gradient(180deg,#070a14,var(--bg));color:var(--text);}
+    .wrap{max-width:900px;margin:24px auto;padding:0 14px;}
+    .card{background:rgba(18,26,51,.92);border:1px solid rgba(124,92,255,.18);border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.35);padding:16px;}
+    h1{font-size:18px;margin:0 0 8px;}
+    .sub{color:var(--muted);font-size:13px;line-height:1.55;margin:0 0 14px;}
+    label{display:block;font-size:12.5px;color:var(--muted);margin:10px 0 6px;}
+    input,select{width:100%;box-sizing:border-box;border-radius:12px;border:1px solid rgba(155,176,221,.25);
+      background:#0b1228;color:var(--text);padding:10px 12px;font-size:14px;outline:none;}
+    input:focus,select:focus{border-color:rgba(124,92,255,.7);box-shadow:0 0 0 4px rgba(124,92,255,.18);}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+    .btns{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;}
+    button{border:0;border-radius:12px;padding:10px 14px;font-size:14px;color:white;background:var(--accent);cursor:pointer;}
+    button.secondary{background:#26325a;color:var(--text);border:1px solid rgba(155,176,221,.2);}
+    .out{margin-top:14px;border-top:1px solid rgba(155,176,221,.14);padding-top:14px;line-height:1.6;}
+    .pill{display:inline-block;padding:4px 10px;border-radius:999px;font-size:12px;margin-right:8px;border:1px solid rgba(155,176,221,.22);color:var(--muted);}
+    .big{font-size:22px;margin:8px 0 6px;}
+    .mono{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;}
+    .warn{color:var(--warn)}
+    .bad{color:var(--bad)}
+    .ok{color:var(--ok)}
+    details{margin-top:10px}
+    summary{cursor:pointer;color:var(--muted)}
+    .tiny{font-size:12px;color:var(--muted)}
+    .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .chip{padding:6px 10px;border-radius:999px;border:1px solid rgba(155,176,221,.22);background:#0b1228;color:var(--text);font-size:13px}
+    .chip b{color:var(--warn)}
+    .grid2{display:grid;grid-template-columns:1fr;gap:10px;}
+    @media(min-width:720px){.grid2{grid-template-columns:1fr 1fr;}}
+  </style>
+</head>
+
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>pH 調整計算器（理論值 + 0.7/0.8/0.9 建議量）</h1>
+      <p class="sub">
+        用於<strong>參考計算</strong>（無緩衝近似）。培養基含緩衝劑/鹽時會偏差：建議先加 <b>0.8×</b>，攪拌讀數穩定後再微調。
+      </p>
+
+      <div class="row">
+        <div>
+          <label>初始 pH（pH1）</label>
+          <input id="ph1" type="number" step="0.01" value="5.60" />
+        </div>
+        <div>
+          <label>目標 pH（pH2）</label>
+          <input id="ph2" type="number" step="0.01" value="5.80" />
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>溶液體積 V</label>
+          <input id="V" type="number" step="0.1" value="500" />
+        </div>
+        <div>
+          <label>V 單位</label>
+          <select id="Vunit">
+            <option value="mL" selected>mL</option>
+            <option value="L">L</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label>滴定液濃度 c（mol/L）</label>
+          <input id="c" type="number" step="0.001" value="1.0" />
+        </div>
+        <div>
+          <label>滴定液類型</label>
+          <select id="type">
+            <option value="auto" selected>自動判斷（pH 升→KOH；pH 降→HCl）</option>
+            <option value="base">KOH（加鹼，升 pH）</option>
+            <option value="acid">HCl（加酸，降 pH）</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="btns">
+        <button onclick="calc()">計算</button>
+        <button class="secondary" onclick="fillExample()">填入示例</button>
+        <button class="secondary" onclick="copyResult()">複製結果</button>
+      </div>
+
+      <div class="out" id="out">
+        <span class="pill">輸出區</span>
+        <div class="big">輸入參數後點「計算」</div>
+        <div class="tiny">結果會同時顯示 mL 與 µL，並給出 0.7×/0.8×/0.9× 三檔建議先加量。</div>
+      </div>
+
+      <details>
+        <summary>展開：使用的理論公式（無緩衝近似）</summary>
+        <div class="tiny" style="margin-top:8px">
+          記 H = 10<sup>-pH</sup>（mol/L），V 為原液體積（L），c 為滴定液濃度（mol/L）。<br><br>
+          若 pH2 &gt; pH1（加 KOH）：x = V·(H1 − H2) / (c + H2) <br>
+          若 pH2 &lt; pH1（加 HCl）：x = V·(H2 − H1) / (c − H2) <br>
+          其中 x 為加入體積（L）。
+        </div>
+      </details>
+    </div>
+  </div>
+
+<script>
+  function toL(val, unit){
+    if(unit==="L") return val;
+    if(unit==="mL") return val/1000;
+    return val;
+  }
+  function H(ph){ return Math.pow(10, -ph); }
+
+  function fmtSmart(x){
+    if(!isFinite(x)) return "NaN";
+    const ax = Math.abs(x);
+    if(ax >= 100) return x.toFixed(1);
+    if(ax >= 10) return x.toFixed(2);
+    if(ax >= 1) return x.toFixed(3);
+    return x.toFixed(4);
+  }
+
+  function toBothUnits(xL){
+    const mL = xL*1000;
+    const uL = xL*1e6;
+    return {mL, uL};
+  }
+
+  function theoryVolumeL(ph1, ph2, V_L, c, type){
+    const H1 = H(ph1), H2 = H(ph2);
+    let t = type;
+    if(t==="auto"){
+      if(ph2>ph1) t="base";
+      else if(ph2<ph1) t="acid";
+      else t="none";
+    }
+    if(t==="none") return {ok:true, titrant:"無需", xL:0, note:"pH1 = pH2，無需加入。"};
+
+    if(t==="base"){
+      const x = V_L*(H1 - H2)/(c + H2);
+      return {ok:isFinite(x) && x>=0, titrant:"KOH", xL:x, note:"理論：無緩衝近似（強鹼中和 H+）。"};
+    } else {
+      const denom = (c - H2);
+      const x = V_L*(H2 - H1)/denom;
+      const ok = isFinite(x) && x>=0 && denom>0;
+      return {ok, titrant:"HCl", xL:x, note:"理論：無緩衝近似（強酸增加 H+）。"};
+    }
+  }
+
+  function makeSuggestionChips(xL){
+    const ks = [0.7, 0.8, 0.9];
+    const items = ks.map(k=>{
+      const v = toBothUnits(xL*k);
+      return `<span class="chip">${k.toFixed(1)}×：<b>${fmtSmart(v.mL)} mL</b>（${fmtSmart(v.uL)} µL）</span>`;
+    }).join("");
+    return `<div class="chips">${items}</div>`;
+  }
+
+  function calc(){
+    const ph1 = parseFloat(document.getElementById("ph1").value);
+    const ph2 = parseFloat(document.getElementById("ph2").value);
+    const V = parseFloat(document.getElementById("V").value);
+    const Vunit = document.getElementById("Vunit").value;
+    const c = parseFloat(document.getElementById("c").value);
+    const type = document.getElementById("type").value;
+
+    const out = document.getElementById("out");
+
+    if(!(isFinite(ph1)&&isFinite(ph2)&&isFinite(V)&&isFinite(c)) || V<=0 || c<=0){
+      out.innerHTML = `<span class="pill">錯誤</span>
+        <div class="big bad">請輸入有效數值（V&gt;0，c&gt;0）</div>`;
+      return;
+    }
+
+    const V_L = toL(V, Vunit);
+    const th = theoryVolumeL(ph1, ph2, V_L, c, type);
+
+    const direction = (ph2>ph1) ? "升 pH（通常加 KOH）" : (ph2<ph1 ? "降 pH（通常加 HCl）" : "無需調整");
+    const need = ph2 - ph1;
+
+    if(!th.ok){
+      out.innerHTML = `<span class="pill">結果不可用</span>
+        <div class="big bad">計算得到不合理的加入量。</div>
+        <div class="tiny">可能原因：強制選錯酸/鹼；或參數不適用；或體系遠離該近似。</div>
+        <div class="tiny">方向提示：${direction}（ΔpH = ${need.toFixed(2)}）</div>`;
+      return;
+    }
+
+    const both = toBothUnits(th.xL);
+    const suggest08 = toBothUnits(th.xL*0.8);
+
+    const warn =
+      (type!=="auto" && ((ph2>ph1 && type==="acid") || (ph2<ph1 && type==="base")))
+      ? `<div class="tiny bad">注意：你強制選擇的滴定液與目標方向可能相反（請確認）。</div>`
+      : "";
+
+    out.dataset.clip =
+      `pH1=${ph1}, pH2=${ph2}, V=${V}${Vunit}, c=${c}M, titrant=${th.titrant}, `+
+      `theory=${fmtSmart(both.mL)}mL (${fmtSmart(both.uL)}uL), `+
+      `suggest0.8=${fmtSmart(suggest08.mL)}mL (${fmtSmart(suggest08.uL)}uL)`;
+
+    out.innerHTML = `
+      <span class="pill">理論模式</span>
+      <span class="pill">方向：${direction}</span>
+
+      <div class="grid2" style="margin-top:10px">
+        <div>
+          <div class="tiny">理論加入量（x）</div>
+          <div class="big"><span class="mono">${fmtSmart(both.mL)}</span> mL</div>
+          <div class="tiny">= ${fmtSmart(both.uL)} µL</div>
+        </div>
+        <div>
+          <div class="tiny">建議先加（0.8×x）</div>
+          <div class="big warn"><span class="mono">${fmtSmart(suggest08.mL)}</span> mL</div>
+          <div class="tiny warn">= ${fmtSmart(suggest08.uL)} µL</div>
+        </div>
+      </div>
+
+      <div style="margin-top:8px">推薦滴定液：<b class="ok">${th.titrant}</b></div>
+      ${warn}
+
+      <div class="tiny" style="margin-top:8px">${th.note}</div>
+      <div class="tiny">實操：先加 0.8× → 攪拌 → 等讀數穩定 → 再微量補足。</div>
+
+      <div class="tiny" style="margin-top:10px">三檔建議（更保守 / 默認 / 更激進）：</div>
+      ${makeSuggestionChips(th.xL)}
+    `;
+  }
+
+  function fillExample(){
+    document.getElementById("ph1").value = "5.60";
+    document.getElementById("ph2").value = "5.80";
+    document.getElementById("V").value = "500";
+    document.getElementById("Vunit").value = "mL";
+    document.getElementById("c").value = "1.0";
+    document.getElementById("type").value = "auto";
+    calc();
+  }
+
+  async function copyResult(){
+    const out = document.getElementById("out");
+    const text = out.dataset.clip || "";
+    if(!text){ alert("請先計算一次再複製～"); return; }
+    try{
+      await navigator.clipboard.writeText(text);
+      alert("已複製到剪貼簿 ✅");
+    }catch(e){
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      document.body.removeChild(ta);
+      alert("已複製到剪貼簿 ✅");
+    }
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch(()=>{});
+  }
+</script>
+</body>
+</html>
